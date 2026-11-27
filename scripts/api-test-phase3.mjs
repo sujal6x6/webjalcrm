@@ -288,7 +288,7 @@ r = await admin.post("/api/expenses", { name: "Cloudflare Workers", category: "H
 check("add expense", r.status === 201); const ex = r.data.expense.id;
 r = await admin.post("/api/expenses", { name: "Figma", category: "Software & subscriptions", amount: 120000, expense_date: today, payment_method: "upi" });
 const f = new FormData(); f.set("entity_type", "expense"); f.set("entity_id", String(ex)); f.set("file", new Blob(["receipt"], { type: "application/pdf" }), "receipt.pdf");
-r = await admin.req("POST", "/api/documents", f, true); check("receipt upload to R2", r.status === 201);
+r = await admin.req("POST", "/api/documents", f, true); check("receipt upload to private storage", r.status === 201);
 r = await admin.get("/api/expenses?category=Hosting%20%26%20domains"); check("filter by category; receipt count", r.data.total === 1 && r.data.expenses[0].receipt_count === 1 && r.data.sum === 250000);
 r = await admin.put(`/api/expenses/${ex}`, { name: "Cloudflare Workers (paid plan)", category: "Hosting & domains", amount: 300000, expense_date: today, payment_method: "card", vendor: "Cloudflare" }); check("edit expense", r.status === 200 && r.data.expense.amount === 300000);
 const s2 = (await admin.get("/api/expenses/summary")).data;

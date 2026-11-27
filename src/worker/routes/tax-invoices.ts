@@ -1,3 +1,4 @@
+import { files } from "../lib/files";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppContext } from "../types";
@@ -225,7 +226,7 @@ tax.post("/:id/issue", async (c) => {
   // Freeze the legal copy in private storage. If this step fails the invoice is still valid; the PDF is regenerated on demand.
   try {
     const pdf = await taxInvoicePdf(c.env, id);
-    if (pdf) { const key = `invoices/tax/${id}-${number.replace(/\//g, "-")}.pdf`; await c.env.FILES.put(key, pdf.bytes, { httpMetadata: { contentType: "application/pdf" } }); await db.prepare("UPDATE tax_invoices SET pdf_key=? WHERE id=?").bind(key, id).run(); }
+    if (pdf) { const key = `invoices/tax/${id}-${number.replace(/\//g, "-")}.pdf`; await files(c.env.DB).put(key, pdf.bytes, { httpMetadata: { contentType: "application/pdf" } }); await db.prepare("UPDATE tax_invoices SET pdf_key=? WHERE id=?").bind(key, id).run(); }
   } catch (e) { console.error("Could not store invoice PDF", e); }
   return c.json({ invoice_number: number });
 });
@@ -314,7 +315,7 @@ async function invoicePdfBytes(c: Context<AppContext>, id: number) {
   const inv = await c.env.DB.prepare("SELECT status, pdf_key FROM tax_invoices WHERE id = ?").bind(id).first<any>();
   if (!inv) return null;
   if (inv.status === "issued" && inv.pdf_key) { // the frozen legal copy
-    const obj = await c.env.FILES.get(inv.pdf_key);
+    const obj = await files(c.env.DB).get(inv.pdf_key);
     if (obj) { const name = inv.pdf_key.split("/").pop()!.replace(/^\d+-/, ""); return { bytes: new Uint8Array(await obj.arrayBuffer()), filename: name }; }
   }
   return taxInvoicePdf(c.env, id);

@@ -1,3 +1,4 @@
+import { files } from "../lib/files";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppContext } from "../types";
@@ -57,7 +58,7 @@ business.put("/", async (c) => {
   return c.json(await read(c));
 });
 
-// Logo: private in R2, shown on PDFs and in Settings.
+// Logo: private in D1, shown on PDFs and in Settings.
 business.post("/logo", async (c) => {
   let form: FormData;
   try { form = await c.req.formData(); } catch { return fail(400, "Upload the logo as multipart form data"); }
@@ -70,23 +71,23 @@ business.post("/logo", async (c) => {
   if (!isPng && !isJpg) return fail(400, "Logo must be a PNG or JPG image");
   const old = await c.env.DB.prepare("SELECT value FROM business_settings WHERE key='logo_key'").first<{ value: string }>();
   const key = `business/logo-${crypto.randomUUID()}.${isPng ? "png" : "jpg"}`;
-  await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: isPng ? "image/png" : "image/jpeg" } });
+  await files(c.env.DB).put(key, bytes, { httpMetadata: { contentType: isPng ? "image/png" : "image/jpeg" } });
   await c.env.DB.prepare("INSERT INTO business_settings (key, value, updated_at) VALUES ('logo_key', ?1, ?2) ON CONFLICT(key) DO UPDATE SET value=?1, updated_at=?2").bind(key, new Date().toISOString()).run();
-  if (old?.value) await c.env.FILES.delete(old.value);
+  if (old?.value) await files(c.env.DB).delete(old.value);
   await audit(c, "settings.logo_updated", "settings", null);
   return c.json({ ok: true });
 });
 
 business.get("/logo", async (c) => {
   const key = (await c.env.DB.prepare("SELECT value FROM business_settings WHERE key='logo_key'").first<{ value: string }>())?.value;
-  const obj = key ? await c.env.FILES.get(key) : null;
+  const obj = key ? await files(c.env.DB).get(key) : null;
   if (!obj) return fail(404, "No logo uploaded");
   return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" } });
 });
 
 business.delete("/logo", async (c) => {
   const key = (await c.env.DB.prepare("SELECT value FROM business_settings WHERE key='logo_key'").first<{ value: string }>())?.value;
-  if (key) await c.env.FILES.delete(key);
+  if (key) await files(c.env.DB).delete(key);
   await c.env.DB.prepare("UPDATE business_settings SET value='' WHERE key='logo_key'").run();
   await audit(c, "settings.logo_removed", "settings", null);
   return c.json({ ok: true });

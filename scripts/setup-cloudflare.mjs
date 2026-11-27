@@ -2,7 +2,7 @@
 // One-command first deployment of Webjal CRM to YOUR Cloudflare account.
 //
 //   npx wrangler login            (once, opens your browser)
-//   npm run setup                 (creates the database + file bucket, migrates, builds, deploys, sets the setup key)
+//   npm run setup                 (creates the database, migrates, builds, deploys, sets the setup key)
 //   npm run setup -- --dry-run    (shows what it would do, changes nothing)
 //
 // Safe to re-run: existing resources are reused, migrations only apply what's new, the setup key is only
@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 
 const DRY = process.argv.includes("--dry-run");
 const NEW_KEY = process.argv.includes("--new-setup-key");
-const DB_NAME = "webjal-crm", BUCKET = "webjal-crm-files", PLACEHOLDER = "00000000-0000-0000-0000-000000000000";
+const DB_NAME = "webjal-crm", PLACEHOLDER = "00000000-0000-0000-0000-000000000000";
 const say = (m) => console.log(m), step = (n, m) => console.log(`\n\u001b[1m[${n}] ${m}\u001b[0m`);
 const fail = (m) => { console.error(`\n\u001b[31m✗ ${m}\u001b[0m`); process.exit(1); };
 
@@ -51,27 +51,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (id) { writeFileSync("wrangler.jsonc", setDatabaseId(config, id)); say(`  ✓ Database ready (${id}) and saved to wrangler.jsonc`); }
   }
 
-  step(3, `File storage (R2: ${BUCKET})`);
-  const b = wr(["r2", "bucket", "create", BUCKET]);
-  if (b.status !== 0 && !/already exists/i.test(b.stdout + b.stderr)) fail(`Couldn't create the R2 bucket. Is R2 enabled for your account (Cloudflare dashboard → R2)?\n${b.stdout}${b.stderr}`);
-  say("  ✓ Bucket ready");
-
-  step(4, "Creating database tables");
+  step(3, "Creating database tables");
   const m = wr(["d1", "migrations", "apply", DB_NAME, "--remote"], { input: "y\n" });
   if (m.status !== 0) fail(`Migrations failed.\n${m.stdout}${m.stderr}`);
   say("  ✓ Database is up to date");
 
-  step(5, "Building the app");
+  step(4, "Building the app");
   if (DRY) say("  (dry run) npm run build");
   else { const r = spawnSync("npm", ["run", "build"], { stdio: "inherit" }); if (r.status !== 0) fail("Build failed. Fix the errors above and re-run."); }
 
-  step(6, "Deploying");
+  step(5, "Deploying");
   const d = wr(["deploy"]);
   if (d.status !== 0) fail(`Deploy failed.\n${d.stdout}${d.stderr}`);
   const url = parseWorkerUrl(d.stdout + d.stderr);
   say(`  ✓ Deployed${url ? ` → ${url}` : ""}`);
 
-  step(7, "One-time setup key");
+  step(6, "One-time setup key");
   const exists = !DRY && /SETUP_KEY/.test(wr(["secret", "list"], { readonly: true }).stdout);
   let key = null;
   if (!exists || NEW_KEY) {

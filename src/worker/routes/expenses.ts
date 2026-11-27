@@ -1,3 +1,4 @@
+import { files } from "../lib/files";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppContext } from "../types";
@@ -105,7 +106,7 @@ expenses.delete("/:id", async (c) => {
   const cur = await c.env.DB.prepare("SELECT * FROM expenses WHERE id = ?").bind(id).first<any>();
   if (!cur) return fail(404, "Expense not found");
   const { results: docs } = await c.env.DB.prepare("SELECT r2_key FROM documents WHERE entity_type='expense' AND entity_id=?").bind(id).all<{ r2_key: string }>();
-  for (const d of docs) await c.env.FILES.delete(d.r2_key);
+  for (const d of docs) await files(c.env.DB).delete(d.r2_key);
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM documents WHERE entity_type='expense' AND entity_id=?").bind(id),
     c.env.DB.prepare("DELETE FROM expenses WHERE id=?").bind(id),

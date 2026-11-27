@@ -1,7 +1,6 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
-  FILES: R2Bucket;
   RESEND_API_KEY?: string; // optional: enables email reminders
   EMAIL_FROM?: string;     // e.g. "Webjal CRM <crm@yourdomain.com>"
   APP_URL?: string;        // e.g. https://crm.yourdomain.com (used in email links)

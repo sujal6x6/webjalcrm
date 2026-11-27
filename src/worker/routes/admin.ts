@@ -1,3 +1,4 @@
+import { files } from "../lib/files";
 import { Hono } from "hono";
 import type { AppContext } from "../types";
 import { audit, fail, likeTerm, pageParams, rateLimit } from "../lib/util";
@@ -46,7 +47,7 @@ admin.post("/backups", async (c) => {
 admin.get("/backups/:name", async (c) => {
   const name = c.req.param("name");
   if (!isBackupName(name)) return fail(400, "Invalid backup name");
-  const obj = await c.env.FILES.get(`${BACKUP_PREFIX}${name}`);
+  const obj = await files(c.env.DB).get(`${BACKUP_PREFIX}${name}`);
   if (!obj) return fail(404, "Backup not found");
   await audit(c, "backup.downloaded", "backup", null, { name });
   return new Response(obj.body, { headers: { "Content-Type": "application/gzip", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });

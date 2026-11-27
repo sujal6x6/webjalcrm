@@ -7,8 +7,7 @@ You need about 15 minutes and no server. Everything runs on your own Cloudflare 
 | You need | Why |
 |---|---|
 | A free **Cloudflare account** | Hosts the app, database and files |
-| **Workers Paid plan** ($5/month) | Password hashing and PDF generation need more CPU time than the free plan's 10 ms per request allows. The free plan will show errors on login and invoice PDFs. Upgrade in *Cloudflare dashboard → Workers & Pages → Plans*. |
-| **R2 enabled** (Cloudflare dashboard → R2) | Private file storage. It has a generous free tier but asks for a payment method. |
+| **Workers Free plan** | Includes D1 file storage. Validate login, PDF generation and scheduled backups against the 10 ms CPU limit before relying on them. |
 | **Node.js 20+** on your computer | To run the setup commands |
 
 ## Deploy (first time)
@@ -21,10 +20,9 @@ npm run setup          # does everything below, automatically
 
 `npm run setup` will:
 1. create the D1 database and write its id into `wrangler.jsonc`
-2. create the private R2 bucket `webjal-crm-files`
-3. create all database tables (migrations `0001`–`0004`)
-4. build and deploy the app
-5. generate a one-time **setup key** and print it — **copy it now**, it is shown only once
+2. create all database and file storage tables (migrations `0001`–`0005`)
+3. build and deploy the app
+4. generate a one-time **setup key** and print it — **copy it now**, it is shown only once
 
 Then open the `*.workers.dev` address it prints:
 1. Create the Super Admin account (your name, email, a strong password, and the setup key).
@@ -33,7 +31,7 @@ Then open the `*.workers.dev` address it prints:
 4. Optional but recommended: `npx wrangler secret delete SETUP_KEY` (the setup screen closes by itself once the first admin exists).
 
 > `npm run setup -- --dry-run` previews the steps without changing anything. It is safe to re-run.
-> Prefer to do it by hand? The same steps are: `wrangler d1 create webjal-crm` → paste the id into `wrangler.jsonc` → `wrangler r2 bucket create webjal-crm-files` → `npm run db:migrate:remote` → `wrangler secret put SETUP_KEY` → `npm run deploy`.
+> Prefer to do it by hand? The same steps are: `wrangler d1 create webjal-crm` → paste the id into `wrangler.jsonc` → `npm run db:migrate:remote` → `wrangler secret put SETUP_KEY` → `npm run deploy`.
 
 ## Updating to a newer version
 
@@ -70,7 +68,7 @@ In-app reminders work without this. To also send email:
 
 ## Production checklist
 
-- [ ] Workers Paid plan active, R2 enabled
+- [ ] Worker plan verified for login, PDFs, and backups
 - [ ] `npm run setup` completed; setup key saved in a password manager, then deleted from Cloudflare
 - [ ] Super Admin created with a strong, unique password
 - [ ] Business profile complete: GSTIN, state, address, bank details, logo
@@ -85,22 +83,21 @@ In-app reminders work without this. To also send email:
 ## Backups and restore
 
 * **Automatic:** a full copy of all records is saved nightly (≈2 AM IST) to private storage; the last 30 are kept. See Settings → Backups.
-* **Manual:** Settings → Backups → Back up now, then Download. Files contain all data including password hashes — store them privately.
-* **D1 Time Travel:** Cloudflare keeps 30 days of point-in-time history of the database. Restore with
+* **Manual:** Settings → Backups → Back up now, then Download. Files contain business records and password hashes — store them privately.
+* **D1 Time Travel:** Cloudflare keeps up to 7 days of database history on Free plans and 30 days on Paid plans. Restore with
   `npx wrangler d1 time-travel restore webjal-crm --timestamp=<ISO time>`.
 * **Restore from a backup file** (replaces all data, signs everyone out):
   ```bash
   node scripts/restore-from-backup.mjs webjal-backup-XXXX.json.gz > restore.sql
   npx wrangler d1 execute webjal-crm --remote --file restore.sql
   ```
-  This round trip is tested: every table and the calculated invoice balances match after restoring into an empty database. Uploaded files (R2) are not part of the database backup; they stay in the bucket.
+  This round trip is tested: every table and the calculated invoice balances match after restoring into an empty database. Uploaded files are stored in D1 and excluded from the downloadable business-data backup.
 
 ## Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
-| "Worker exceeded CPU time limit" at login or on PDFs | Workers Paid plan not active |
-| Setup says "R2 bucket" error | R2 isn't enabled on the account yet |
+| "Worker exceeded CPU time limit" at login or on PDFs | The request exceeded the CPU budget for the active plan |
 | Login page loops / "session expired" immediately | Opening the site over plain `http://`. The cookie is Secure, so use the `https://` address |
 | "Cross-origin request blocked" | Using a custom domain not yet attached to this Worker, or calling the API from another site |
 | Reminders not arriving | Cron trigger is created on deploy; check *Workers → webjal-crm → Settings → Triggers*, and Settings → Follow-ups → timezone |

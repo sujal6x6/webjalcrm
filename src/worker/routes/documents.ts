@@ -1,9 +1,10 @@
+import { files } from "../lib/files";
 import { Hono, type Context } from "hono";
 import type { AppContext } from "../types";
 import { activityStmt, auditStmt, clean, fail } from "../lib/util";
 import { loadProject } from "./projects";
 
-// Private storage: files live in R2 and are only reachable through these authenticated endpoints.
+// Private storage: files live in D1 and are only reachable through these authenticated endpoints.
 const MAX_BYTES = 10 * 1024 * 1024;
 const TYPES: Record<string, string> = {
   pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
@@ -49,7 +50,7 @@ documents.post("/", async (c) => {
   const contentType = TYPES[ext];
   if (!contentType) return fail(400, `.${ext || "?"} files aren't allowed. Use PDF, images, Office files, CSV, TXT or ZIP.`);
   const key = `${type}/${id}/${crypto.randomUUID()}.${ext}`;
-  await c.env.FILES.put(key, file.stream(), { httpMetadata: { contentType }, customMetadata: { originalName: name, uploadedBy: String(me.id) } });
+  await files(c.env.DB).put(key, file.stream(), { httpMetadata: { contentType }, customMetadata: { originalName: name, uploadedBy: String(me.id) } });
   try {
     const r = await c.env.DB.prepare("INSERT INTO documents (entity_type, entity_id, file_name, r2_key, content_type, size_bytes, uploaded_by) VALUES (?,?,?,?,?,?,?)")
       .bind(type, id, name, key, contentType, file.size, me.id).run();
@@ -60,7 +61,7 @@ documents.post("/", async (c) => {
     ]);
     return c.json({ document: { id: docId, file_name: name, content_type: contentType, size_bytes: file.size } }, 201);
   } catch (e) {
-    await c.env.FILES.delete(key); // don't leave orphaned files behind
+    await files(c.env.DB).delete(key); // don't leave orphaned files behind
     throw e;
   }
 });
@@ -74,7 +75,7 @@ async function loadDoc(c: Context<AppContext>, id: number) {
 
 documents.get("/:id/download", async (c) => {
   const d = await loadDoc(c, Number(c.req.param("id")));
-  const obj = await c.env.FILES.get(d.r2_key);
+  const obj = await files(c.env.DB).get(d.r2_key);
   if (!obj) return fail(404, "The stored file is missing");
   await auditStmt(c, "document.downloaded", d.entity_type, d.entity_id, { document_id: d.id }).run();
   return new Response(obj.body, {
@@ -91,7 +92,7 @@ documents.delete("/:id", async (c) => {
   const me = c.get("user");
   const d = await loadDoc(c, Number(c.req.param("id")));
   if (me.role !== "super_admin" && d.uploaded_by !== me.id) return fail(403, "You can only delete files you uploaded");
-  await c.env.FILES.delete(d.r2_key);
+  await files(c.env.DB).delete(d.r2_key);
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM documents WHERE id = ?").bind(d.id),
     activityStmt(c.env.DB, d.entity_type, d.entity_id, "document_deleted", `Document deleted: ${d.file_name}`, null, me.id),

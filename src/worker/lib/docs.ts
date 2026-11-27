@@ -1,3 +1,4 @@
+import { files } from "./files";
 import type { Env } from "../types";
 import { calcLine, amountInWords, type Supply } from "./gst";
 import { loadBusiness, supplierOf, docFilename, type Supplier } from "./invoicing";
@@ -5,7 +6,7 @@ import { renderPdf, type PdfDoc, type PdfItem } from "./pdf";
 
 async function loadLogo(env: Env, key: string | undefined) {
   if (!key) return null;
-  const obj = await env.FILES.get(key);
+  const obj = await files(env.DB).get(key);
   if (!obj) return null;
   return { bytes: new Uint8Array(await obj.arrayBuffer()), type: (key.endsWith(".png") ? "png" : "jpg") as "png" | "jpg" };
 }

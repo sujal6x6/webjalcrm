@@ -21,8 +21,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Private file storage: documents, receipts, issued invoice PDFs, logo, nightly backups
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "webjal-crm-files" }],
   // Runs every minute: follow-up reminders, overdue alerts; every 10 min: deadline/invoice checks + nightly backup
   "triggers": { "crons": ["* * * * *"] },
   // Production is the DEFAULT, so a plain `wrangler deploy` is always safe: Secure cookies, CSRF origin checks, HSTS.

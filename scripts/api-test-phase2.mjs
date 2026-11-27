@@ -1,4 +1,4 @@
-// Phase 2 end-to-end API tests: services, projects/tasks, documents (R2), follow-ups, reminders (cron), notifications, settings.
+// Phase 2 end-to-end API tests: services, projects/tasks, documents (D1), follow-ups, reminders (cron), notifications, settings.
 // Run after api-test.mjs on the same fresh database (or alone on a fresh one).
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:8787";
 const SETUP_KEY = process.env.SETUP_KEY ?? "test-setup-key-123";
@@ -121,12 +121,14 @@ check("project search + active filter", r.data.total === 1);
 r = await emp.get(`/api/notifications`);
 check("assignee notified of assignment", r.data.notifications.some((n) => n.type === "project_assigned"));
 
-section("Documents (R2, private)");
-r = await emp.upload("project", pid, "brief.txt", "Hello R2 world");
+section("Documents (D1, private)");
+const documentBytes = Buffer.alloc(10 * 1024 * 1024);
+for (let i = 0; i < documentBytes.length; i++) documentBytes[i] = (i + Math.floor(i / (512 * 1024))) % 256;
+r = await emp.upload("project", pid, "brief.txt", documentBytes);
 check("employee uploads to assigned project", r.status === 201, JSON.stringify(r.data));
 const docId = r.data.document?.id;
 r = await emp.req("GET", `/api/documents/${docId}/download`);
-check("download returns the same bytes, as attachment", r.status === 200 && Buffer.from(r.data).toString() === "Hello R2 world" && r.headers.get("content-disposition").startsWith("attachment"));
+check("download returns the same bytes, as attachment", r.status === 200 && Buffer.from(r.data).equals(documentBytes) && r.headers.get("content-disposition").startsWith("attachment"));
 r = await anon.req("GET", `/api/documents/${docId}/download`);
 check("no public access to files", r.status === 401);
 r = await emp2.req("GET", `/api/documents/${docId}/download`);

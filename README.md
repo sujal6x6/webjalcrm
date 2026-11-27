@@ -1,6 +1,6 @@
 # Webjal Studios CRM
 
-A complete internal CRM for a digital agency, running entirely on Cloudflare (Workers + D1 + R2). React, TypeScript, Tailwind, Hono.
+A complete internal CRM for a digital agency, running entirely on Cloudflare (Workers + D1). React, TypeScript, Tailwind, Hono.
 **Version 1.0 — all five phases complete.**
 
 * **Deploy it:** see [DEPLOY.md](DEPLOY.md) (`npx wrangler login` then `npm run setup`)
@@ -8,7 +8,7 @@ A complete internal CRM for a digital agency, running entirely on Cloudflare (Wo
 
 ## What's in it
 **Sales & relationships** — leads (search, filters, history, notes, follow-ups, one-click conversion that preserves history), clients (profiles, archive, custom pricing, documents, outstanding balance).
-**Delivery** — services catalogue, projects and tasks with automatic progress, documents in private R2 storage.
+**Delivery** — services catalogue, projects and tasks with automatic progress, documents in private D1 storage.
 **Follow-ups** — interactive calendar (month/week/day/list) with drag-and-drop rescheduling, analytics, and backend reminders (15 min / 30 min / 1 hour / 1 day) plus overdue alerts via Cloudflare Cron.
 **Billing** — proforma invoices, GST tax invoices (gap-free sequential numbers, locked once issued), credit/debit notes, cancellation, PDF preview/download/print, email/WhatsApp sharing, payments (partial, advance, duplicate- and race-safe), expenses, revenue vs cash vs profit.
 **Insight** — dashboard, 11 reports with date/month/year filters and CSV/PDF export/print.
@@ -38,7 +38,7 @@ To reset the local database: stop the server, delete `.wrangler/state`, run `npm
 * One Worker serves the API, the React app (static assets) and the cron handler. Migrations are in `migrations/` (applied in order).
 * Dates for follow-ups are stored as local business-timezone strings, so the calendar never shifts across midnight.
 * The GST engine (`src/worker/lib/gst.ts`) uses BigInt intermediates and half-up rounding to the paisa; the invoice editor imports the *same* module as the server, and the server re-verifies every total on save and issue.
-* PDFs are generated in the Worker with pdf-lib and bundled Noto Sans fonts. The issued PDF is frozen in R2.
+* PDFs are generated in the Worker with pdf-lib and bundled Noto Sans fonts. The issued PDF is frozen in D1.
 * Touch devices can't drag calendar events (browser limitation); use Reschedule from the event.
 
 ## Project layout
