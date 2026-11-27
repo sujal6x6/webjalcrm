@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "webjal-crm",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // PDF fonts are bundled as binary modules
+  "rules": [{ "type": "Data", "globs": ["**/*.woff"], "fallthrough": true }],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "webjal-crm",
+      // `npm run setup` replaces this with your real database id
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Private file storage: documents, receipts, issued invoice PDFs, logo, nightly backups
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "webjal-crm-files" }],
+  // Runs every minute: follow-up reminders, overdue alerts; every 10 min: deadline/invoice checks + nightly backup
+  "triggers": { "crons": ["* * * * *"] },
+  // Production is the DEFAULT, so a plain `wrangler deploy` is always safe: Secure cookies, CSRF origin checks, HSTS.
+  // Local development opts out with `--var APP_ENV:development` (see the dev:api script).
+  "vars": { "APP_ENV": "production" },
+  "observability": { "enabled": true }
+}
