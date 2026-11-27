@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "webjal-crm",
       // `npm run setup` replaces this with your real database id
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "16300256-f957-4a04-8069-0caa507fe0cf",
       "migrations_dir": "migrations"
     }
   ],

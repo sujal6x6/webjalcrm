@@ -10,6 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 const DRY = process.argv.includes("--dry-run");
 const NEW_KEY = process.argv.includes("--new-setup-key");
@@ -28,7 +29,7 @@ export const parseDatabaseId = (out) => out.match(/database_id"?\s*[:=]\s*"?([0-
 export const parseWorkerUrl = (out) => out.match(/https:\/\/[\w.-]+\.workers\.dev/)?.[0] ?? null;
 export const setDatabaseId = (config, id) => config.replace(/("database_id"\s*:\s*")[0-9a-f-]{36}(")/i, `$1${id}$2`);
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   step(1, "Checking your Cloudflare login");
   const who = wr(["whoami"], { readonly: true });
   if (who.status !== 0 || /not authenticated|not logged in/i.test(who.stdout + who.stderr)) fail("You're not logged in. Run `npx wrangler login`, then run `npm run setup` again.");
