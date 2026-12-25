@@ -196,7 +196,7 @@ export default function Layout() {
             <ProfileMenu />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6"><Outlet /></main>
+        <main className="crm-sections mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6"><Outlet /></main>
       </div>
     </div>
   );

@@ -1,25 +1,25 @@
 import { Link } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownRight, ArrowUpRight, Building2, CalendarClock, CheckCircle2, FolderKanban, IndianRupee, ListChecks, Receipt, Target, TrendingUp, Users, Wallet } from "lucide-react";
 import { useFetch } from "../lib/api";
 import { useAuth } from "../lib/app";
 import { fmtDate, fmtTime, inr, inrCompact, monthLabel, timeAgo, titleCase } from "../lib/format";
 import { Badge, EmptyState, ErrorState, PageHeader, PageLoader } from "../components/ui";
 
-const PURPLE = "#7229e0", LILAC = "#c3a6fb", GRID = "#8b86a366";
+const PURPLE = "#7229e0", TEAL = "#0d9488", GRID = "#8b86a366";
 
 function Stat({ label, value, icon: Icon, hint, to }: { label: string; value: string | number; icon: any; hint?: string; to?: string }) {
   const body = (
-    <div className="card flex items-center gap-3.5 p-4 transition-colors hover:border-brand-300 dark:hover:border-brand-500/50">
+    <div className="card flex h-full flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4 transition-shadow hover:shadow-md hover:border-brand-300 dark:hover:border-brand-500/50">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300"><Icon className="h-5 w-5" /></span>
-      <div className="min-w-0"><p className="muted text-xs font-semibold leading-tight">{label}</p><p className="truncate text-xl font-extrabold leading-tight">{value}</p>{hint && <p className="muted truncate text-xs">{hint}</p>}</div>
+      <div className="min-w-0"><p className="muted text-xs font-semibold leading-tight">{label}</p><p className="break-words text-lg font-extrabold leading-tight sm:text-xl">{value}</p>{hint && <p className="muted text-xs">{hint}</p>}</div>
     </div>
   );
   return to ? <Link to={to}>{body}</Link> : body;
 }
 
 const Section = ({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) => (
-  <section className="card p-5"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">{title}</h2>{action}</div>{children}</section>
+  <section className="card min-w-0 p-4 sm:p-5"><div className="mb-3 flex items-center justify-between"><h2 className="text-base font-extrabold">{title}</h2>{action}</div>{children}</section>
 );
 
 function Delta({ now, prev }: { now: number; prev: number }) {
@@ -29,7 +29,8 @@ function Delta({ now, prev }: { now: number; prev: number }) {
   return <span className={`inline-flex items-center gap-0.5 text-xs font-bold ${up ? "text-emerald-600" : "text-red-600"}`}>{up ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{Math.abs(pct)}%</span>;
 }
 
-const tip = { contentStyle: { borderRadius: 10, border: "1px solid #e7e4f0", fontSize: 12 } };
+const tip = { contentStyle: { borderRadius: 10, border: "1px solid #e7e4f0", fontSize: 12, color: "#1c1830" } };
+const projectColors = ["#94a3b8", PURPLE, "#e8a334", "#5183e7", TEAL, "#df597c"];
 const ACT_LINK = (a: any) => (a.entity_type === "lead" ? `/leads/${a.entity_id}` : a.entity_type === "client" ? `/clients/${a.entity_id}` : null);
 
 export default function Dashboard() {
@@ -38,19 +39,30 @@ export default function Dashboard() {
   if (loading) return <PageLoader />;
   if (error || !d) return <ErrorState message={error ?? "No data"} onRetry={reload} />;
   const F = d.finance, s = d.stats;
+  const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = { isAnimationActive: animate, animationDuration: 650, animationEasing: "ease-out" as const };
+  const projects = ["not_started", "in_progress", "waiting_for_client", "under_review", "completed", "on_hold"]
+    .map((key, index) => ({ name: titleCase(key), count: Number(d.projects.by_status[key] ?? 0), color: projectColors[index] }))
+    .filter((project) => project.count > 0);
+  const projectTotal = projects.reduce((sum, project) => sum + project.count, 0);
+  const followups = [
+    { name: "Today", count: d.followups.today, color: PURPLE },
+    { name: "Upcoming", count: d.followups.upcoming, color: "#5183e7" },
+    { name: "Overdue", count: d.followups.overdue, color: "#df597c" },
+  ];
   const greeting = `Welcome back, ${user?.name.split(" ")[0]}`;
 
   return (
     <>
       <PageHeader title="Dashboard" subtitle={`${greeting}. Here’s where the agency stands today, ${fmtDate(d.today)}.`} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="dashboard-stats grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Stat label="Total leads" value={s.total_leads} icon={Target} to="/leads" />
         <Stat label="New leads this month" value={s.new_leads_month} icon={TrendingUp} to="/leads" />
         <Stat label="Total clients" value={s.total_clients} icon={Building2} to="/clients" />
         <Stat label="Active clients" value={s.active_clients} icon={Users} to="/clients" />
-        <Stat label="Active projects" value={s.active_projects} icon={FolderKanban} />
-        <Stat label="Completed projects" value={s.completed_projects} icon={CheckCircle2} />
+        <Stat label="Active projects" value={s.active_projects} icon={FolderKanban} to="/projects" />
+        <Stat label="Completed projects" value={s.completed_projects} icon={CheckCircle2} to="/projects" />
         {F && <>
           <Stat label="Total revenue" value={inr(F.total_revenue)} icon={IndianRupee} hint="Invoiced, excluding GST" />
           <Stat label="Revenue this month" value={inr(F.monthly_revenue)} icon={Receipt} hint="Invoiced, excluding GST" />
@@ -61,19 +73,27 @@ export default function Dashboard() {
 
       {F && (
         <div className="mt-5 grid gap-5 lg:grid-cols-3">
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <Section title="Monthly revenue — last 12 months">
-              <div className="h-64">
+              <div className="h-72 sm:h-80">
                 <ResponsiveContainer>
-                  <BarChart data={F.monthly} margin={{ left: -8, right: 4, top: 6 }}>
+                  <AreaChart data={F.monthly} margin={{ left: -8, right: 4, top: 6 }}>
+                    <defs>
+                      {[["invoiced", PURPLE], ["cash", TEAL]].map(([id, color]) => (
+                        <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={color} stopOpacity={0.25} />
+                          <stop offset="100%" stopColor={color} stopOpacity={0.02} />
+                        </linearGradient>
+                      ))}
+                    </defs>
                     <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 3" />
                     <XAxis dataKey="month" tickFormatter={monthLabel} tick={{ fontSize: 11, fill: "#8b86a3" }} axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={inrCompact} tick={{ fontSize: 11, fill: "#8b86a3" }} axisLine={false} tickLine={false} width={56} />
                     <Tooltip {...tip} formatter={(v: number, n: string) => [inr(v), n]} labelFormatter={monthLabel} />
                     <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="revenue" name="Invoiced" fill={PURPLE} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                    <Bar dataKey="received" name="Cash received" fill={LILAC} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                  </BarChart>
+                    <Area {...motion} type="monotone" dataKey="revenue" name="Invoiced" stroke={PURPLE} strokeWidth={3} fill="url(#invoiced)" />
+                    <Area {...motion} type="monotone" dataKey="received" name="Cash received" stroke={TEAL} strokeWidth={3} fill="url(#cash)" />
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
             </Section>
@@ -92,9 +112,9 @@ export default function Dashboard() {
               </div>
             </div>
             {F.yearly.length > 0 && (
-              <div className="mt-4 h-32">
+              <div className="mt-4">
                 <p className="muted mb-1 text-xs font-semibold">Yearly revenue</p>
-                <ResponsiveContainer><BarChart data={F.yearly} margin={{ left: -30, right: 4 }}><XAxis dataKey="year" tick={{ fontSize: 11, fill: "#8b86a3" }} axisLine={false} tickLine={false} /><YAxis hide /><Tooltip {...tip} formatter={(v: number) => inr(v)} /><Bar dataKey="revenue" fill={PURPLE} radius={[4, 4, 0, 0]} maxBarSize={28} /></BarChart></ResponsiveContainer>
+                <ResponsiveContainer height={120}><BarChart data={F.yearly} margin={{ left: -30, right: 4 }}><XAxis dataKey="year" tick={{ fontSize: 11, fill: "#8b86a3" }} axisLine={false} tickLine={false} /><YAxis hide /><Tooltip {...tip} formatter={(v: number) => inr(v)} /><Bar {...motion} dataKey="revenue" fill={PURPLE} radius={[4, 4, 0, 0]} maxBarSize={28} /></BarChart></ResponsiveContainer>
               </div>
             )}
           </Section>
@@ -104,10 +124,20 @@ export default function Dashboard() {
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <Section title="Follow-ups" action={<Link to="/followups" className="text-xs font-semibold text-brand-600 hover:underline">Open calendar</Link>}>
           <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-            {[["Today", d.followups.today, "text-brand-700 dark:text-brand-300"], ["Upcoming", d.followups.upcoming, ""], ["Overdue", d.followups.overdue, d.followups.overdue ? "text-red-600" : ""]].map(([l, n, c]: any) => (
-              <div key={l} className="rounded-lg bg-surface-alt py-2 dark:bg-night-700"><p className={`text-xl font-extrabold ${c}`}>{n}</p><p className="muted text-xs">{l}</p></div>
+            {followups.map(({ name, count, color }) => (
+              <div key={name} className="rounded-lg bg-surface-alt py-2 dark:bg-night-700">
+                <p className="text-xl font-extrabold">{count}</p>
+                <p className="muted text-xs"><span className="mr-1 inline-block size-2 rounded-full" style={{ backgroundColor: color }} />{name}</p>
+              </div>
             ))}
           </div>
+          {followups.some(({ count }) => count > 0) && (
+            <div className="mb-4 flex h-2 overflow-hidden rounded-full" aria-hidden="true">
+              {followups.map(({ name, count, color }) => (
+                <span key={name} className="dashboard-segment" style={{ flex: count, backgroundColor: color }} />
+              ))}
+            </div>
+          )}
           {d.followups.items.length === 0 ? <EmptyState icon={<CalendarClock className="h-5 w-5" />} title="No follow-ups due" hint="Schedule one from any lead or client profile." /> : (
             <ul className="divide-y divide-surface-line dark:divide-night-line">
               {d.followups.items.map((f: any) => (
@@ -129,42 +159,58 @@ export default function Dashboard() {
             ))}
           </div>
           <p className="muted mb-1 text-xs font-semibold">New vs converted — last 6 months</p>
-          <div className="h-40">
+          <div className="h-56">
             <ResponsiveContainer>
-              <LineChart data={d.leads.monthly} margin={{ left: -28, right: 8, top: 4 }}>
+              <BarChart data={d.leads.monthly} margin={{ left: -28, right: 8, top: 4 }}>
                 <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="3 3" />
                 <XAxis dataKey="month" tickFormatter={monthLabel} tick={{ fontSize: 11, fill: "#8b86a3" }} axisLine={false} tickLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#8b86a3" }} axisLine={false} tickLine={false} />
                 <Tooltip {...tip} labelFormatter={monthLabel} />
-                <Line type="monotone" dataKey="new" name="New" stroke={PURPLE} strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="converted" name="Converted" stroke="#10b981" strokeWidth={2.5} dot={false} />
-              </LineChart>
+                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+                <Bar {...motion} dataKey="new" name="New" fill={PURPLE} radius={[5, 5, 0, 0]} maxBarSize={24} />
+                <Bar {...motion} dataKey="converted" name="Converted" fill={TEAL} radius={[5, 5, 0, 0]} maxBarSize={24} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
           <p className="muted mt-2 text-xs">Conversion rate = converted leads ÷ all leads{isAdmin ? "" : " assigned to you"}.</p>
         </Section>
 
         <Section title="Project overview">
-          {(["not_started", "in_progress", "waiting_for_client", "under_review", "completed", "on_hold"] as const).every((k) => !d.projects.by_status[k]) ? (
+          {projectTotal === 0 ? (
             <EmptyState icon={<FolderKanban className="h-5 w-5" />} title="No projects yet" hint="Projects appear here once they are created for a client." />
           ) : (
-            <ul className="space-y-2.5">
-              {(["not_started", "in_progress", "waiting_for_client", "under_review", "completed", "on_hold"] as const).map((k) => {
-                const n = d.projects.by_status[k] ?? 0;
-                const total = Object.values(d.projects.by_status as Record<string, number>).reduce((a, b) => a + b, 0);
-                return (
-                  <li key={k}><div className="mb-1 flex justify-between text-sm"><span>{titleCase(k)}</span><span className="font-bold">{n}</span></div>
-                    <div className="h-1.5 rounded-full bg-surface-alt dark:bg-night-700"><div className="h-1.5 rounded-full bg-brand-500" style={{ width: `${total ? (n / total) * 100 : 0}%` }} /></div></li>
-                );
-              })}
-            </ul>
+            <>
+              <div className="relative h-48">
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie {...motion} data={projects} dataKey="count" nameKey="name" innerRadius={59} outerRadius={83}
+                      paddingAngle={projects.length > 1 ? 2 : 0} stroke="none">
+                      {projects.map(({ name, color }) => <Cell key={name} fill={color} />)}
+                    </Pie>
+                    <Tooltip {...tip} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-3xl font-extrabold">{projectTotal}</span>
+                  <span className="muted text-xs">Projects</span>
+                </div>
+              </div>
+              <ul className="space-y-2">
+                {projects.map(({ name, count, color }) => (
+                  <li key={name} className="flex items-center gap-2 text-sm">
+                    <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
+                    <span>{name}</span><span className="ml-auto font-bold">{count}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </Section>
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         {F && (
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <Section title="Financial overview">
               <div className="grid gap-5 md:grid-cols-2">
                 <div>
