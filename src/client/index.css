@@ -60,3 +60,29 @@
     animation: segment-grow 600ms ease-out;
   }
 }
+
+#root > .webjal-loader {
+  min-height: 100dvh;
+}
+
+.webjal-orbit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 10%, #c3a6fb 55%, #7229e0 100%);
+  mask: radial-gradient(closest-side, transparent 94%, black 95%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .webjal-orbit::before { animation: spin 1.4s linear infinite; }
+
+  @keyframes webjal-float {
+    50% { transform: translateY(-4px) scale(1.04); }
+  }
+
+  @keyframes webjal-sweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(200%); }
+  }
+}

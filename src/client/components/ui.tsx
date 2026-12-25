@@ -5,7 +5,19 @@ import { TONE, titleCase } from "../lib/format";
 export const Spinner = ({ className = "h-5 w-5" }: { className?: string }) => <Loader2 className={`animate-spin ${className}`} aria-hidden />;
 
 export function PageLoader() {
-  return <div className="flex h-64 items-center justify-center text-brand-600" role="status" aria-label="Loading"><Spinner className="h-7 w-7" /></div>;
+  return (
+    <div className="webjal-loader flex h-64 flex-col items-center justify-center gap-5" role="status" aria-label="Loading Webjal Studios">
+      <div className="webjal-orbit relative grid size-24 place-items-center" aria-hidden="true">
+        <img src="/favicon.svg" alt="" className="size-14 shadow-xl shadow-brand-600/25 rounded-2xl motion-safe:animate-[webjal-float_2s_ease-in-out_infinite]" />
+      </div>
+      <div className="text-center" aria-hidden="true">
+        <p className="text-xl font-extrabold tracking-tight">Webjal <span className="text-brand-600 dark:text-brand-300">Studios</span></p>
+        <div className="mx-auto mt-3 h-1 w-24 overflow-hidden rounded-full bg-brand-100 dark:bg-night-600">
+          <div className="h-full w-1/2 rounded-full bg-brand-500 motion-safe:animate-[webjal-sweep_1.2s_ease-in-out_infinite]" />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
